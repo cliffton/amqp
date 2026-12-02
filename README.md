@@ -46,8 +46,10 @@ exchange with two TV-show topics, and [`sample3.txt`](outputs/sample3.txt) is a 
 Checked in 2026 with Apple clang on macOS: a direct exchange delivered each producer's messages
 only to the matching consumer, and a fanout delivered every message to both consumers.
 
-**Known issue:** the menu offers `2` for TOPIC, but `main.cpp` checks for `3`, so choosing topic
-leaves the exchange type unset.
+**Known limitation (topic exchange):** when a producer finishes, it closes only the queues bound
+with *exactly* its routing key. With a topic binding such as `tv.scifi.star_trek` and a producer
+topic of `star_trek`, messages route correctly, but that consumer is never told the stream ended
+and keeps waiting, so the program doesn't exit on its own.
 
 ## Files
 

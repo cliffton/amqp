@@ -28,7 +28,7 @@ int main() {
     if (extype == 1) {
         t = exchange::type::DIRECT;
     }
-    if (extype == 3) {
+    if (extype == 2) {
         t = exchange::type::TOPIC;
     }
 
