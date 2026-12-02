@@ -2,16 +2,17 @@
 
 A small, multithreaded C++17 model of an **AMQP 0-9-1 message broker**: producers publish to an
 exchange, the exchange routes each message to bound queues, and consumers block on their queue
-until a message (or an end-of-stream signal) arrives. Built for a graduate course at RIT (2018–19)
+until a message (or an end-of-stream signal) arrives. Built for a graduate course at RIT (2018)
 to learn how brokers like RabbitMQ route and buffer messages.
 
-It runs in a single process. Producers, consumers and the broker are threads, not separate
-network peers, so it models AMQP's routing and queueing semantics rather than its wire protocol.
+It runs in a single process. Producers and consumers are threads, and the broker is shared state
+they call into, not a separate network peer, so it models AMQP's routing and queueing semantics
+rather than its wire protocol.
 
 ## How it works
 
 ```
-producer threads ──publish──▶ exchange ──route by key──▶ queue ──get_message()──▶ consumer threads
+producer threads ──publish──▶ exchange ──────route─────▶ queue ──get_message()──▶ consumer threads
                               (fanout / direct / topic)   (mutex + condition_variable)
 ```
 
@@ -28,6 +29,7 @@ producer threads ──publish──▶ exchange ──route by key──▶ que
   [`client.cpp`](code/src/client.cpp)) are threads built on a small RAII thread wrapper
   ([`my_thread.cpp`](code/src/my_thread.cpp)). Each producer publishes for a fixed CPU-time budget,
   then closes its binding. A shared logger ([`logger.cpp`](code/src/logger.cpp)) serializes output.
+  The thread wrapper and the logger were provided by the course (written by Sean Strout, RIT CS).
 
 ## Build and run
 
@@ -55,8 +57,10 @@ and keeps waiting, so the program doesn't exit on its own.
 
 - [`code/`](code): the broker, exchange, queue, producer, consumer, thread and logger classes, and `main.cpp`.
 - [`outputs/`](outputs): sample runs.
-- [`docs/protocol-notes.pdf`](docs/protocol-notes.pdf): my notes on the AMQP 0-9-1 model, classes and
-  framing, written while studying the [specification](https://www.rabbitmq.com/resources/specs/amqp0-9-1.pdf).
+- [`writeup/`](writeup): diagrams of the [direct](writeup/direct.png), [fanout](writeup/fanout.png) and
+  [topic](writeup/topic.png) exchanges.
+- [`docs/protocol-notes.pdf`](docs/protocol-notes.pdf): notes on the AMQP 0-9-1 model, classes and
+  framing, condensed largely from the [specification](https://www.rabbitmq.com/resources/specs/amqp0-9-1.pdf).
 
 ## Contributors
 
