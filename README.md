@@ -1,19 +1,62 @@
 # amqp
 
-Simple implementation of AMQP 0-9-1 using threads in C++11 which allows reliable message passing between various systems. Implemented features like queuing, routing based on topics, pub-sub pattern, interoperability, fault tolerance.
+A small, multithreaded C++17 model of an **AMQP 0-9-1 message broker**: producers publish to an
+exchange, the exchange routes each message to bound queues, and consumers block on their queue
+until a message (or an end-of-stream signal) arrives. Built for a graduate course at RIT (2018–19)
+to learn how brokers like RabbitMQ route and buffer messages.
 
-# Files
+It runs in a single process. Producers, consumers and the broker are threads, not separate
+network peers, so it models AMQP's routing and queueing semantics rather than its wire protocol.
 
- 1. **code** : Contains the source files
- 2. **outputs**: Contains sample files that can be used to run the program.
- 3. **[Project AMQP.pdf](https://github.com/cliffton/amqp/blob/master/Project%20AMQP.pdf "Project AMQP.pdf")**: Contains the report of the entire project along with conclusions, results and how to install and run the system.
- 4. [amqp0-9-1.pdf](https://github.com/cliffton/amqp/blob/master/amqp0-9-1.pdf "amqp0-9-1.pdf"): Contains the spcecifications of AMQP 0-9-1.
- 5. [html.zip](https://github.com/cliffton/amqp/blob/master/html.zip "html.zip"): Documentation.
+## How it works
 
-# Requirements
-C++ 11
+```
+producer threads ──publish──▶ exchange ──route by key──▶ queue ──get_message()──▶ consumer threads
+                              (fanout / direct / topic)   (mutex + condition_variable)
+```
 
-# Contributors
+- **Exchange** ([`exchange.cpp`](code/src/exchange.cpp)) keeps a map from binding key to the queues
+  bound with it, and routes each message by exchange type:
+  - **fanout**: every bound queue gets a copy.
+  - **direct**: queues whose binding key equals the message's routing key.
+  - **topic**: queues whose binding key *contains* the routing key (a simplified substring match,
+    not AMQP's `*`/`#` wildcards).
+- **Queue** ([`queue.cpp`](code/src/queue.cpp)) is a thread-safe FIFO. `get_message()` waits on a
+  `condition_variable` until a message arrives or the queue is closed, then hands the consumer
+  either the message or a control message meaning "no more data", so consumers shut down cleanly.
+- **Producers and consumers** ([`producer.cpp`](code/src/producer.cpp),
+  [`client.cpp`](code/src/client.cpp)) are threads built on a small RAII thread wrapper
+  ([`my_thread.cpp`](code/src/my_thread.cpp)). Each producer publishes for a fixed CPU-time budget,
+  then closes its binding. A shared logger ([`logger.cpp`](code/src/logger.cpp)) serializes output.
 
- - Cliffton Fernandes (https://github.com/cliffton)
- - Manpreet Kaur (https://github.com/manpkaur)
+## Build and run
+
+Needs a C++17 compiler and pthreads.
+
+```bash
+cmake -B build && cmake --build build && ./build/AMQP
+# or, without CMake:
+c++ -std=c++17 -pthread -o amqp code/src/*.cpp code/main.cpp && ./amqp
+```
+
+The program asks for the exchange type, binding keys, consumers and producers.
+[`outputs/`](outputs) has example sessions; [`sample1.txt`](outputs/sample1.txt) is a direct
+exchange with two TV-show topics, and [`sample3.txt`](outputs/sample3.txt) is a fanout.
+
+Checked in 2026 with Apple clang on macOS: a direct exchange delivered each producer's messages
+only to the matching consumer, and a fanout delivered every message to both consumers.
+
+**Known issue:** the menu offers `2` for TOPIC, but `main.cpp` checks for `3`, so choosing topic
+leaves the exchange type unset.
+
+## Files
+
+- [`code/`](code): the broker, exchange, queue, producer, consumer, thread and logger classes, and `main.cpp`.
+- [`outputs/`](outputs): sample runs.
+- [`docs/protocol-notes.pdf`](docs/protocol-notes.pdf): my notes on the AMQP 0-9-1 model, classes and
+  framing, written while studying the [specification](https://www.rabbitmq.com/resources/specs/amqp0-9-1.pdf).
+
+## Contributors
+
+- Cliffton Fernandes ([@cliffton](https://github.com/cliffton))
+- Manpreet Kaur ([@manpkaur](https://github.com/manpkaur))
